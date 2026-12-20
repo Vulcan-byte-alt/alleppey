@@ -220,7 +220,7 @@
 
             <form class="glass form" id="enquiry" data-reveal novalidate>
                 <h2 style="font-size:1.75rem;margin:0">Send an enquiry</h2>
-                <p class="muted" style="margin:0">Your message opens as a draft in Gmail, addressed to us, ready to send.</p>
+                <p class="muted" style="margin:0">Send it from here, or continue on WhatsApp.</p>
                 <div class="form-row">
                     <div class="field"><label for="f-name">Full name</label><input id="f-name" name="name" type="text" autocomplete="name" required></div>
                     <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required></div>
@@ -238,7 +238,11 @@
                 </div>
                 <div class="field"><label for="f-msg">Dates, group size and anything else</label><textarea id="f-msg" name="message" required></textarea></div>
                 <p id="f-err" class="muted" role="alert" style="margin:0;color:#f3b3a6" hidden></p>
-                <button class="btn btn--primary" type="submit">Send enquiry</button>
+                <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+                <div class="btn-row">
+                    <button class="btn btn--primary" type="submit">Send enquiry</button>
+                    <button class="btn btn--glass" type="submit" value="wa"><svg class="i"><use href="#i-chat"/></svg>Send on WhatsApp</button>
+                </div>
             </form>
         </div>
     </div>
@@ -286,15 +290,28 @@
         else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email'))) msg = 'Please enter a valid email address.';
         else if (!v('service')) msg = 'Please choose what you are interested in.';
         else if (!v('message')) msg = 'Please add a short message.';
-        err.hidden = !msg; err.textContent = msg;
+        err.hidden = !msg; err.textContent = msg; err.style.color = '#f3b3a6';
         if (msg) return;
-        var body = 'Hello Alleppey Homes,\n\nI would like to enquire about: ' + v('service') + '\n\nName: ' + v('name') +
-            '\nPhone: ' + v('phone') + '\nEmail: ' + v('email') + '\n\nMessage:\n' + v('message') + '\n';
-        var url = 'https://mail.google.com/mail/?view=cm&fs=1&to=alleppeyhomes6@gmail.com&su=' +
-            encodeURIComponent('Enquiry from ' + v('name') + ': ' + v('service')) + '&body=' + encodeURIComponent(body);
-        window.open(url, '_blank', 'noopener');
-        form.reset();
-        err.hidden = false; err.style.color = 'var(--accent)'; err.textContent = 'Thanks! Your draft opened in a new tab. Press send in Gmail to reach us.';
+        var say = function (text, color) { err.hidden = false; err.style.color = color || 'var(--accent)'; err.textContent = text; };
+        if (e.submitter && e.submitter.value === 'wa') {
+            var text = 'Hello Alleppey Homes,\n\nI would like to enquire about: ' + v('service') + '\n\nName: ' + v('name') +
+                '\nPhone: ' + v('phone') + '\nEmail: ' + v('email') + '\n\nMessage:\n' + v('message');
+            window.open('https://wa.me/' + window.AHContact.modal()[0].join('').replace('+', '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+            say('Press send in WhatsApp to reach us.');
+            return;
+        }
+        var buttons = form.querySelectorAll('button[type="submit"]');
+        var busy = function (on) { buttons.forEach(function (b) { b.disabled = on; }); };
+        f.set('_subject', 'Enquiry from ' + v('name') + ': ' + v('service'));
+        busy(true); say('Sending\u2026');
+        fetch('https://formsubmit.co/ajax/alleppeyhomes6@gmail.com', { method: 'POST', headers: { Accept: 'application/json' }, body: f })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (String(d.success) !== 'true') throw new Error(d.message);
+                form.reset(); say('Thanks! Your enquiry has been sent. We will reply soon.');
+            })
+            .catch(function () { say('Sorry, that did not send. Please use "Send on WhatsApp" or call us.', '#f3b3a6'); })
+            .then(function () { busy(false); });
     });
 })();
 </script>
